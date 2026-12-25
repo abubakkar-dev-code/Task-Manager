@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import AddTaskForm from '../components/AddTaskForm'
 import TaskSections from '../components/TaskSections'
-import { getPageContent, getSidebarCounts } from '../config/taskData'
+import { getPageContent, getSidebarCounts, sampleCompletedTasks, sampleTasks } from '../config/taskData'
 import taskService from '../services/taskService'
 import TaskFlowLayout from '../layouts/TaskFlowLayout'
 
@@ -18,6 +18,7 @@ function TaskFlowPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [sampleNotice, setSampleNotice] = useState('')
 
   useEffect(() => {
     let current = true
@@ -26,11 +27,20 @@ function TaskFlowPage() {
       taskService.getAllTask({ status: 'completed' }),
     ]).then(([active, completed]) => {
       if (!current) return
-      setActiveTasks(active)
-      setCompletedTasks(completed)
+      if (active.length === 0 && completed.length === 0) {
+        setActiveTasks(sampleTasks)
+        setCompletedTasks(sampleCompletedTasks)
+        setSampleNotice('No tasks came from the server. Showing sample tasks.')
+      } else {
+        setActiveTasks(active)
+        setCompletedTasks(completed)
+      }
       setError('')
-    }).catch(requestError => {
-      if (current) setError(getErrorMessage(requestError, 'Could not load tasks.'))
+    }).catch(() => {
+      if (!current) return
+      setActiveTasks(sampleTasks)
+      setCompletedTasks(sampleCompletedTasks)
+      setSampleNotice('The server is unavailable. Showing sample tasks.')
     }).finally(() => {
       if (current) setLoading(false)
     })
@@ -51,7 +61,13 @@ function TaskFlowPage() {
     setError('')
     try {
       const createdTask = await taskService.createTask(values)
-      setActiveTasks(current => [createdTask, ...current])
+      if (sampleNotice) {
+        setActiveTasks([createdTask])
+        setCompletedTasks([])
+        setSampleNotice('')
+      } else {
+        setActiveTasks(current => [createdTask, ...current])
+      }
       setAdding(false)
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Could not save this task.'))
@@ -85,6 +101,7 @@ function TaskFlowPage() {
     onToggleAdd={() => setAdding(value => !value)}
   >
     <div className="list-heading"><h1>{content.heading}</h1><p>{content.subheading}</p></div>
+    {sampleNotice && <p className="sample-notice" role="status">{sampleNotice}</p>}
     {error && <p className="api-error" role="alert">{error}</p>}
     {adding && <AddTaskForm onSubmit={handleCreateTask} submitting={submitting}/>}
     {loading ? <p className="api-status" role="status">Loading tasks…</p> : pageHasTasks ? <TaskSections sections={content.sections} onComplete={handleCompleteTask} completed={page === 'Completed'}/> : <p className="empty-state">{page === 'Completed' ? 'No completed tasks yet.' : 'No tasks here yet.'}</p>}

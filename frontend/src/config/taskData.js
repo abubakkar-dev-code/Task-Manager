@@ -7,6 +7,29 @@ export const navigation = [
 
 export const taskListNames = ['Work', 'Personal', 'Errands', 'Reading list']
 
+function sampleDeadline(dayOffset) {
+  const date = new Date()
+  date.setDate(date.getDate() + dayOffset)
+  date.setHours(12, 0, 0, 0)
+  return date.toISOString()
+}
+
+export const sampleTasks = [
+  { _id: 'sample-overdue', taskName: 'Send November invoice to Meridian', deadLine: sampleDeadline(-1), priority: 'high', list: 'Work' },
+  { _id: 'sample-review', taskName: 'Review the auth flow pull request', deadLine: sampleDeadline(0), priority: 'high', list: 'Work' },
+  { _id: 'sample-insurance', taskName: 'Renew car insurance', deadLine: sampleDeadline(0), priority: 'high', list: 'Personal' },
+  { _id: 'sample-groceries', taskName: 'Groceries: oats, coffee, spinach, eggs', deadLine: sampleDeadline(0), priority: 'low', list: 'Errands' },
+  { _id: 'sample-planning', taskName: 'Prepare notes for planning session', deadLine: sampleDeadline(1), priority: 'medium', list: 'Work' },
+  { _id: 'sample-parcel', taskName: 'Pick up the parcel from the post office', deadLine: sampleDeadline(2), priority: 'low', list: 'Errands' },
+  { _id: 'sample-checkup', taskName: 'Book annual check-up', deadLine: sampleDeadline(4), priority: 'medium', list: 'Personal' },
+  { _id: 'sample-reading', taskName: 'Read chapter five', deadLine: sampleDeadline(5), priority: 'low', list: 'Reading list' },
+]
+
+export const sampleCompletedTasks = [
+  { _id: 'sample-completed-brief', taskName: 'Send the project brief to Maya', deadLine: sampleDeadline(-1), priority: 'medium', list: 'Work', isCompleted: true },
+  { _id: 'sample-completed-plants', taskName: 'Water the plants', deadLine: sampleDeadline(-2), priority: 'low', list: 'Personal', isCompleted: true },
+]
+
 function dateOnly(value) {
   if (!value) return null
   const date = new Date(value)
