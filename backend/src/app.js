@@ -2,6 +2,7 @@ import express from 'express'
 import dotenv from 'dotenv'
 import cors from 'cors'
 import taskRouter from './routes/task.routes.js'
+import authRouter from './routes/auth.routes.js'
 dotenv.config()
 const app = express()
 app.use(cors({
@@ -9,6 +10,7 @@ app.use(cors({
     credentials: true,
 }))
 app.use(express.json())
+app.use('/auth', authRouter)
 app.use('/task', taskRouter)
 
 
