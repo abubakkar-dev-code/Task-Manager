@@ -1,53 +1,105 @@
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
-import User from '../models/user.model.js'
+import User from "../models/user.model.js";
+import bcrypt from "bcrypt";
 
-const scrypt = promisify(scryptCallback)
+import { json } from "zod";
+import { generateToken } from "../utils/generateToken.js";
 
-async function hashPassword(password, salt = randomBytes(16).toString('hex')) {
-  const key = await scrypt(password, salt, 64)
-  return `${salt}:${key.toString('hex')}`
-}
-
-async function passwordMatches(password, savedHash) {
-  const [salt, keyHex] = savedHash.split(':')
-  const actual = await scrypt(password, salt, 64)
-  const expected = Buffer.from(keyHex, 'hex')
-  return actual.length === expected.length && timingSafeEqual(actual, expected)
-}
-
-function createToken(user) {
-  return randomBytes(32).toString('hex')
-}
-
-export async function register(req, res) {
+export const register = async (req, res) => {
   try {
-    const name = String(req.body.name || '').trim()
-    const email = String(req.body.email || '').trim().toLowerCase()
-    const password = String(req.body.password || '')
-    if (name.length < 2 || !email || password.length < 8) {
-      return res.status(400).json({ message: 'Enter your name, a valid email, and a password of at least 8 characters.' })
-    }
-    if (await User.exists({ email })) return res.status(409).json({ message: 'An account with this email already exists.' })
+    const { name, email, password } = req.body;
 
-    const user = await User.create({ name, email, passwordHash: await hashPassword(password) })
-    return res.status(201).json({ token: createToken(user), user: { id: user._id, name: user.name, email: user.email } })
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide required fields",
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "User already exists, please login",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const newUser = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "User registered successfully",
+      data: newUser
+    });
+
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ message: 'An account with this email already exists.' })
-    return res.status(500).json({ message: 'Could not create your account. Try again.' })
-  }
-}
+    console.error("Registration error:", error);
 
-export async function login(req, res) {
-  try {
-    const email = String(req.body.email || '').trim().toLowerCase()
-    const password = String(req.body.password || '')
-    const user = await User.findOne({ email })
-    if (!user || !(await passwordMatches(password, user.passwordHash))) {
-      return res.status(401).json({ message: 'Email or password is incorrect.' })
-    }
-    return res.json({ token: createToken(user), user: { id: user._id, name: user.name, email: user.email } })
-  } catch {
-    return res.status(500).json({ message: 'Could not sign in. Try again.' })
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
   }
-}
+};
+export const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide required fields",
+      });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid credentials",
+      });
+    }
+
+    const isPassword = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    if (!isPassword) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid credentials",
+      });
+    }
+    const token = generateToken(user._id.toString())
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      data: {
+        user, token
+      }
+    });
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
